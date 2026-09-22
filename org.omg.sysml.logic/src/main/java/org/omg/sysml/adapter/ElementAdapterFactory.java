@@ -26,6 +26,7 @@ import org.omg.sysml.lang.sysml.*;
 import org.omg.sysml.lang.sysml.Class;
 import org.omg.sysml.lang.sysml.Package;
 import org.omg.sysml.lang.sysml.util.SysMLSwitch;
+import org.omg.sysml.logic.implicit.specialization.ImplicitSpecializationCacheUtil;
 
 public class ElementAdapterFactory {
 		
@@ -33,8 +34,12 @@ public class ElementAdapterFactory {
 		return getExistingAdapter(element).orElseGet(()->createAdapter(element));
 	}
 	
+	/** Removes the element adapter and invalidates any specialization results of the target. */
 	public static void removeAdapter(Element target) {
 		getExistingAdapter(target).ifPresent(target.eAdapters()::remove);
+		if (target instanceof Type type) {
+			ImplicitSpecializationCacheUtil.invalidate(type);
+		}
 	}
 	
 	protected static Optional<ElementAdapter> getExistingAdapter(Element target) {

@@ -49,24 +49,7 @@ import org.omg.sysml.util.TypeUtil;
 import org.omg.sysml.xtext.postprocessing.SysMLParserPostProcessorFactory;
 
 /** Tests the semantic contract of expression results across consultation and explicit transformation. */
-public class ExpressionResultConsultationTest extends SysMLInteractiveTest {
-
-	private static <T> T findSingle(Resource resource, Class<T> kind) {
-		T found = null;
-		for (var contents = resource.getAllContents(); contents.hasNext();) {
-			var object = contents.next();
-			if (kind.isInstance(object)) {
-				if (found != null) {
-					throw new AssertionError("Expected exactly one " + kind.getSimpleName() + ", found a second");
-				}
-				found = kind.cast(object);
-			}
-		}
-		if (found == null) {
-			throw new AssertionError("Missing " + kind.getSimpleName());
-		}
-		return found;
-	}
+public class ExpressionResultConsultationTest extends AbstractImplicitSpecializationTest {
 
 	/**
 	 * A feature reference exposes a stable output result typed by the referent's

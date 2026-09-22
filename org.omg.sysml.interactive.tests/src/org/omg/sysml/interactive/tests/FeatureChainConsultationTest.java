@@ -49,24 +49,7 @@ import org.omg.sysml.util.TypeUtil;
 import org.omg.sysml.xtext.postprocessing.SysMLParserPostProcessorFactory;
 
 /** Characterizes feature-chain structure and semantics across consultation and editing. */
-public class FeatureChainConsultationTest extends SysMLInteractiveTest {
-
-	private static <T> T findSingle(Resource resource, Class<T> kind) {
-		T found = null;
-		for (var contents = resource.getAllContents(); contents.hasNext();) {
-			var object = contents.next();
-			if (kind.isInstance(object)) {
-				if (found != null) {
-					throw new AssertionError("Expected exactly one " + kind.getSimpleName() + ", found a second");
-				}
-				found = kind.cast(object);
-			}
-		}
-		if (found == null) {
-			throw new AssertionError("Missing " + kind.getSimpleName());
-		}
-		return found;
-	}
+public class FeatureChainConsultationTest extends AbstractImplicitSpecializationTest {
 
 	/**
 	 * A cached textual chain retains its source target, output and argument order
@@ -80,7 +63,7 @@ public class FeatureChainConsultationTest extends SysMLInteractiveTest {
 					feature v : V;
 					feature selected = v.n;
 				}
-				""");
+				""", true);
 		FeatureChainExpression chain = findSingle(resource, FeatureChainExpression.class);
 		Feature target = findByName(resource, "n", Feature.class);
 		// The parser has prepared the source target before semantic resolution.
@@ -131,7 +114,7 @@ public class FeatureChainConsultationTest extends SysMLInteractiveTest {
 					feature v : V;
 					feature selected = v.number;
 				}
-				""");
+				""", true);
 		FeatureChainExpression chain = findSingle(resource, FeatureChainExpression.class);
 		Feature number = findByName(resource, "number", Feature.class);
 		Feature flag = findByName(resource, "flag", Feature.class);
