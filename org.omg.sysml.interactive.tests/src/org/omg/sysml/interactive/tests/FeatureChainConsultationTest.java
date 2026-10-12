@@ -42,6 +42,7 @@ import org.omg.sysml.lang.sysml.Relationship;
 import org.omg.sysml.lang.sysml.SysMLFactory;
 import org.omg.sysml.lang.sysml.SysMLPackage;
 import org.omg.sysml.lang.sysml.Type;
+import org.omg.sysml.logic.implicit.specialization.api.IImplicitSpecializationCache;
 import org.omg.sysml.util.ElementUtil;
 import org.omg.sysml.util.ExpressionUtil;
 import org.omg.sysml.util.FeatureUtil;
@@ -105,6 +106,17 @@ public class FeatureChainConsultationTest extends AbstractImplicitSpecialization
 	 */
 	@Test
 	public void targetEditsPreservePreparedStructure() throws Exception {
+		checkTargetEdits(true);
+	}
+
+	/** Checks that uncached target edits update semantics without transforming the prepared chain. */
+	@Test
+	public void uncachedTargetEditsPreservePreparedStructureWithoutTransformation() throws Exception {
+		checkTargetEdits(false);
+	}
+
+	/** Exercises target removal and replacement using the selected cache policy. */
+	private void checkTargetEdits(boolean cached) throws Exception {
 		Resource resource = parse("editedChain.kerml", """
 				package Edited {
 					struct V {
@@ -114,13 +126,14 @@ public class FeatureChainConsultationTest extends AbstractImplicitSpecialization
 					feature v : V;
 					feature selected = v.number;
 				}
-				""", true);
+				""", cached);
 		FeatureChainExpression chain = findSingle(resource, FeatureChainExpression.class);
 		Feature number = findByName(resource, "number", Feature.class);
 		Feature flag = findByName(resource, "flag", Feature.class);
 		EcoreUtil2.resolveLazyCrossReferences(resource, null);
-		// Pilot computes feature-chain specializations through explicit transformation.
-		ElementUtil.transformAll(resource, false);
+		if (cached) {
+			ElementUtil.transformAll(resource, false);
+		}
 		Feature result = chain.getResult();
 		Feature sourceTarget = chain.sourceTargetFeature();
 		assertNotNull(sourceTarget);
@@ -130,23 +143,24 @@ public class FeatureChainConsultationTest extends AbstractImplicitSpecialization
 
 		// An absent target is an intermediate editor state, not a request to rebuild the source target.
 		reference.setMemberElement(null);
-		invalidateEditedModel(resource);
-		ElementUtil.transformAll(resource, false);
+		refreshAfterTargetEdit(resource, cached);
 		assertNull(chain.getTargetFeature());
 		assertFalse(FeatureUtil.getRedefinedFeaturesWithComputedOf(sourceTarget).contains(number));
 		assertSame(sourceTarget, chain.sourceTargetFeature());
 		for (Feature target : List.of(flag, number)) {
 			// Equivalent texts: v.flag, then v.number, retaining the expression and its source parameter.
 			reference.setMemberElement(target);
-			invalidateEditedModel(resource);
-			ElementUtil.transformAll(resource, false);
+			refreshAfterTargetEdit(resource, cached);
 			List<Feature> redefined = FeatureUtil.getRedefinedFeaturesWithComputedOf(sourceTarget);
 			assertEquals(List.of(target), redefined.stream().filter(f -> f == number || f == flag).toList());
 			assertEquals(target.getType(), result.getType());
 			assertSame(result, chain.getResult());
 			assertSame(sourceTarget, chain.sourceTargetFeature());
 			assertEquals(relationships, sourceParameter(chain).getOwnedRelationship());
-			assertTrue(ElementUtil.isTransformed(chain));
+			if (!cached) {
+				assertNull(IImplicitSpecializationCache.find(sourceTarget));
+			}
+			assertEquals(cached, ElementUtil.isTransformed(chain));
 		}
 	}
 
@@ -412,13 +426,18 @@ public class FeatureChainConsultationTest extends AbstractImplicitSpecialization
 				.findFirst().orElseThrow();
 	}
 
-	/** Resets Pilot adapters so explicit transformation recomputes semantics after edits. */
-	private void invalidateEditedModel(Resource resource) {
+	/** Refreshes cached models through transformation and clears derived values in uncached models. */
+	private void refreshAfterTargetEdit(Resource resource, boolean cached) {
+		if (!cached) {
+			clearDerivedCaches(resource);
+			return;
+		}
 		for (var contents = resource.getAllContents(); contents.hasNext();) {
 			if (contents.next() instanceof Element element) {
 				ElementUtil.clean(element);
 			}
 		}
+		ElementUtil.transformAll(resource, false);
 	}
 
 	private void clearDerivedCaches(Resource resource) {
